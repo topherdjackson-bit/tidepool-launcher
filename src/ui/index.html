@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://cdn.modrinth.com data:; font-src 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tidepool</title>
+<link rel="stylesheet" href="liquid.css"><link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="grab" aria-hidden="true"></div>
+<div class="shell">
+  <header>
+    <div class="light in"><div class="orb" aria-hidden="true"></div></div>
+    <h1 id="headline" aria-live="polite">Tidepool</h1>
+    <button class="btn main" data-act="up-go" id="upd" hidden>Update ready</button>
+    <button class="btn upbtn" data-act="account" id="who"></button>
+    <button class="btn upbtn" data-act="settings">Settings</button>
+  </header>
+  <nav class="in" aria-label="Views"><div class="tabs">
+    <canvas class="rings" aria-hidden="true"></canvas>
+    <svg class="drop" aria-hidden="true"><path class="d1"/><path class="d2"/><path class="d3"/></svg>
+    <button data-tab="play">Play</button><button data-tab="installs">Instances</button><button data-tab="get">Get mods</button><button data-tab="make">Make a pack</button>
+  </div></nav>
+  <main class="page" id="page"></main>
+</div>
+<div class="veil" id="veil" hidden><div class="up" role="dialog" aria-modal="true" aria-labelledby="vt" id="box"></div></div>
+<div class="dock up" id="dock" hidden></div>
+<div class="toasts" id="toasts" role="status"></div>
+<script src="liquid.js"></script><script src="app.js"></script>
+</body>
+</html>

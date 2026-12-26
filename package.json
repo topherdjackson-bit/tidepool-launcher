@@ -1,0 +1,60 @@
+{
+  "name": "tidepool-launcher",
+  "version": "0.2.0",
+  "description": "A soft, simple Minecraft launcher",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/core.test.js",
+    "build": "electron-builder --win --x64"
+  },
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "@fontsource/manrope": "^6.0.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11",
+    "yauzl": "^3.4.0",
+    "yazl": "^3.3.1"
+  },
+  "productName": "Tidepool",
+  "private": true,
+  "build": {
+    "appId": "app.tidepool.launcher",
+    "productName": "Tidepool",
+    "files": [
+      "src/**",
+      "package.json",
+      "!node_modules/@fontsource/**"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "Tidepool-Setup-${version}.${ext}"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "topherdjackson-bit",
+      "repo": "tidepool-launcher",
+      "releaseType": "release"
+    }
+  },
+  "author": "Tidepool",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/topherdjackson-bit/tidepool-launcher.git"
+  }
+}

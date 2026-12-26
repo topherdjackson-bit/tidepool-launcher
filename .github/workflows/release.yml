@@ -1,0 +1,33 @@
+name: Build Windows app
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      # A tag such as v0.2.0 publishes the release that installed copies update from.
+      - run: npx electron-builder --win --x64 --publish ${{ startsWith(github.ref, 'refs/tags/v') && 'always' || 'never' }}
+        env: { GH_TOKEN: '${{ github.token }}' }
+      - name: Install it and check that it opens
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem dist/Tidepool-Setup-*.exe | Select-Object -First 1
+          Start-Process $setup.FullName -ArgumentList '/S' -Wait
+          $exe = "$env:LOCALAPPDATA\Programs\tidepool-launcher\Tidepool.exe"
+          if (!(Test-Path $exe)) { Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Depth 1 | Select-Object FullName; throw 'Tidepool was not installed' }
+          Start-Process $exe -ArgumentList '--remote-debugging-port=9333'
+          Start-Sleep 12
+          node test/windows-check.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: windows-check, path: check.png, if-no-files-found: warn }
