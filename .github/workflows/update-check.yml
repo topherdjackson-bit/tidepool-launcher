@@ -1,0 +1,30 @@
+name: Check that updating works
+# Installs an older copy, lets it find the published release, and confirms it swaps itself for the new one.
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx electron-builder --win --x64 --publish never -c.extraMetadata.version=0.1.9
+      - shell: pwsh
+        run: |
+          function Installed { Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object DisplayName -like 'Tidepool*' | Select-Object -First 1 }
+          Start-Process (Get-ChildItem dist/Tidepool-Setup-*.exe | Select-Object -First 1).FullName -ArgumentList '/S' -Wait
+          "Before: $((Installed).DisplayVersion)"
+          Start-Process ((Installed).DisplayIcon -split ',')[0].Trim('"') -ArgumentList '--remote-debugging-port=9333'
+          Start-Sleep 8
+          node test/update-check.js
+          if ($LASTEXITCODE) { exit 1 }
+          foreach ($i in 1..30) { Start-Sleep 3; if ((Installed).DisplayVersion -and (Installed).DisplayVersion -ne '0.1.9') { break } }
+          Start-Sleep 5
+          "After: $((Installed).DisplayVersion)"
+          "Kept: $(Get-ChildItem $env:APPDATA\Tidepool\installs -ErrorAction SilentlyContinue | ForEach-Object Name)"
+          "Running again: $([bool](Get-Process Tidepool -ErrorAction SilentlyContinue))"
+          if ((Installed).DisplayVersion -eq '0.1.9') { throw 'It did not update' }
