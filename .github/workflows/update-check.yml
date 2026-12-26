@@ -12,7 +12,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npx electron-builder --win --x64 --publish never -c.extraMetadata.version=0.1.9
+      - run: npm version 0.1.9 --no-git-tag-version
+      - run: npx electron-builder --win --x64 --publish never
       - shell: pwsh
         run: |
           function Installed { Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object DisplayName -like 'Tidepool*' | Select-Object -First 1 }
