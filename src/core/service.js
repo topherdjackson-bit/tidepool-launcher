@@ -55,7 +55,6 @@ function service(dir, ui) {
 
     search: (o) => modrinth.search(o),
     categories: (type) => modrinth.categories(type),
-    fits: async (project) => modrinth.fits(await installs.list(), project),
     drop: (id, paths) => job(`content:${id}`, 'Adding files', (r) => drops.add(installs, id, paths, r)),
     copyTo: (from, file, to) => job(`content:${to}`, 'Adding', (r) => drops.copy(installs, from, file, to, r)),
     async add(id, project, title) { return job(`add:${project}:${id}`, `Adding ${title}`, (r) => installs.add(id, project, null, r)); },

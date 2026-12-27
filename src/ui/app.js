@@ -82,7 +82,9 @@ const WORDS = { worldgen: 'World generation', gui: 'Menus', pbr: 'PBR textures',
 const nice = (c) => WORDS[c] || (/^\d+x$/.test(c) ? `${c} textures` : c[0].toUpperCase() + c.slice(1).replace(/-/g, ' '));
 const GROUPS = { categories: 'Categories', features: 'Features', resolutions: 'Resolution', 'performance impact': 'Performance' };
 const browsing = () => !find.query.trim() && !find.category, isPack = () => find.type === 'modpack';
-const wanted = () => { const m = !isPack() && byId(find.target); return m ? { game: m.mc, loader: m.loader } : {}; };
+// Things are added to the instance picked in the Add to menu. It starts on the one that Play shows.
+const goal = () => { if (!byId(find.target)) find.target = S.settings.selected; return byId(find.target); };
+const wanted = () => { const m = !isPack() && goal(); return m ? { game: m.mc, loader: m.loader } : {}; };
 const remember = (hits) => hits.forEach((h) => find.known.set(h.id, h));
 const addBtn = (h) => `<button class="btn upbtn addb" data-act="get" data-v="${esc(h.id)}">${isPack() ? 'Install' : 'Add'}</button>`;
 const carry = (h) => (isPack() ? '' : `draggable="true" data-carry="${esc(h.id)}"`);
@@ -110,17 +112,16 @@ async function shelf(el) {
 }
 function paintGet() {
   if (!$('#results')) return;
-  const pack = isPack(); if (!byId(find.target)) find.target = null;
-  const m = byId(find.target), t = $('#target'), c = $('#cat'); t.hidden = pack;
+  const pack = isPack(), m = goal(), cant = !pack && (!m || (find.type === 'mod' && m.loader === 'vanilla')), t = $('#target'), c = $('#cat'); t.hidden = pack;
   const opts = (el, html) => { if (el.dataset.was !== html && document.activeElement !== el) { el.innerHTML = html; el.dataset.was = html; } };
-  opts(t, `<option value="">Any instance</option>${S.installs.map((x) => `<option value="${x.id}" ${x.id === find.target ? 'selected' : ''}>For ${esc(x.name)}</option>`).join('')}`); if (document.activeElement !== t) t.value = find.target || '';
+  opts(t, S.installs.map((x) => `<option value="${x.id}">Add to ${esc(x.name)}</option>`).join('') || '<option value="">No instances yet</option>'); if (document.activeElement !== t) t.value = find.target || '';
   const by = Object.groupBy(find.groups[find.type] || [], (x) => x.group);
   opts(c, `<option value="">All categories</option>${Object.entries(by).map(([g, l]) => `<optgroup label="${esc(GROUPS[g] || g)}">${l.map((x) => `<option value="${esc(x.name)}">${esc(nice(x.name))}</option>`).join('')}</optgroup>`).join('')}`); if (document.activeElement !== c) c.value = find.category;
-  $('#hint').textContent = pack ? 'A modpack becomes its own instance, so nothing you already have changes.' : m && find.type === 'mod' && m.loader === 'vanilla' ? `${m.name} has no mod loader, so it can't use mods.` : 'Press Add to pick an instance, or drag something onto one. You always get the version that fits.';
+  $('#hint').textContent = pack ? 'A modpack becomes its own instance, so nothing you already have changes.' : !m ? 'Make an instance first, then add things to it.' : cant ? `${m.name} has no mod loader. Pick an instance with Fabric, NeoForge, Forge or Quilt.` : `Only showing what works with ${about(m)}. Anything it needs is added too. You can also drag things onto any instance.`;
   $$('.addb').forEach((b) => {
-    const id = b.dataset.v, j = working((k) => (pack ? k === `pack:${id}` : k.startsWith(`add:${id}:`))), has = m?.projects.includes(id);
+    const id = b.dataset.v, j = working((k) => k === (pack ? `pack:${id}` : `add:${id}:${find.target}`)), has = m?.projects.includes(id);
     const label = j ? (j.total > 1 ? `${Math.floor(j.done / j.total * 100)}%` : 'Adding') : has ? 'Added' : pack ? 'Install' : 'Add';
-    if (b.textContent !== label) b.textContent = label; b.disabled = pack && !!j;
+    if (b.textContent !== label) b.textContent = label; b.disabled = !!j || !!has || cant; b.classList.toggle('in', !!has); b.classList.toggle('upbtn', !has);
   });
 }
 async function search(more) {
@@ -199,20 +200,13 @@ function newInstall() {
   show(f); call('versions').then((r) => { f.list = r; f.mc = r.latest.release; if (box === f) redraw(); builds(); }, (e) => { f.error = e.message; if (box === f) redraw(); });
 }
 
-// Which instance should this go in? Shows the version each one would get. `it` is { title, project } or { title, files }.
+// Files dropped on the window but not on an instance: ask which one they're for.
 function choose(it) {
-  const f = { kind: 'choose', fits: null, busy: new Set() }, load = async () => { if (!it.project) return; const r = await attempt(() => call('fits', it.project)); if (r) { f.fits = new Map(r.map((x) => [x.id, x])); if (box === f) redraw(); } };
-  f.live = load;
-  f.html = () => {
-    const rows = [...S.installs].sort((a, b) => (b.id === find.target) - (a.id === find.target)).map((m) => {
-      const x = it.project ? f.fits?.get(m.id) : { state: 'ok' }, wait = f.busy.has(m.id);
-      const note = !x ? 'Checking' : x.state === 'ok' ? (x.number ? `Gets version ${x.number}` : '') : x.state === 'have' ? `Has version ${x.number || 'unknown'}` : x.state === 'loader' ? 'Has no mod loader' : 'No version fits this instance yet';
-      return `<div class="item">${pic(m.pack?.icon, m.name)}<div class="grow"><b>${esc(m.name)}</b><p class="muted small">${esc(about(m))}${note ? `. ${esc(note)}` : ''}</p></div><button class="btn ${x?.state === 'have' ? 'in' : 'upbtn'}" style="min-width:104px" data-act="c-add" data-v="${m.id}" ${x?.state !== 'ok' || wait ? 'disabled' : ''} ${['none', 'loader'].includes(x?.state) ? 'hidden' : ''}>${wait ? 'Adding' : x?.state === 'have' ? 'Added' : 'Add'}</button></div>`;
-    }).join('');
-    return `${head(`Add ${it.title}`)}${rows || '<p class="empty">You have no instances yet.</p>'}<div class="line" style="padding-top:20px"><button class="btn upbtn" data-act="new">New instance</button></div>`;
-  };
-  f.add = async (id) => { f.busy.add(id); redraw(); it.project ? await addTo(id, it) : await dropOn(id, it.files); f.busy.delete(id); if (it.files) { if (box === f) shut(); } else await load(); };
-  show(f); load();
+  const f = { kind: 'choose', busy: null };
+  f.live = redraw;
+  f.html = () => `${head(`Add ${it.title}`)}${S.installs.map((m) => `<div class="item">${pic(m.pack?.icon, m.name)}<div class="grow"><b>${esc(m.name)}</b><p class="muted small">${esc(about(m))}</p></div><button class="btn upbtn" style="min-width:104px" data-act="c-add" data-v="${m.id}" ${f.busy ? 'disabled' : ''}>${f.busy === m.id ? 'Adding' : 'Add'}</button></div>`).join('') || '<p class="empty">You have no instances yet.</p>'}<div class="line" style="padding-top:20px"><button class="btn upbtn" data-act="new">New instance</button></div>`;
+  f.add = async (id) => { f.busy = id; redraw(); await dropOn(id, it.files); if (box === f) shut(); };
+  show(f);
 }
 async function addTo(id, it) {
   const m = byId(id), r = await attempt(() => call('add', id, it.project, it.title)); if (!r) return;
@@ -261,7 +255,7 @@ const accountBox = () => { const f = { kind: 'account', live: redraw, wait: fals
   <div class="line"><button class="btn upbtn" data-act="link" data-v="register">Register an app</button><button class="btn upbtn" data-act="link" data-v="approve">Ask for approval</button></div>
   <label class="label">Microsoft app ID<input class="field in" data-in="client" value="${esc(S.settings.clientId)}" placeholder="00000000-0000-0000-0000-000000000000" spellcheck="false"></label><div><button class="btn main" data-act="in" ${S.settings.clientId && !f.wait ? '' : 'disabled'}>${f.wait ? 'Finish in your browser' : 'Sign in with Microsoft'}</button></div></div>`; } }; show(f); };
 
-const details = (h) => show({ kind: 'details', html: () => `${head(h.title)}<div class="stack"><div class="line" style="flex-wrap:nowrap">${pic(h.icon, h.title)}<p class="grow">${esc(h.about)}</p></div><p class="muted">${h.downloads.toLocaleString()} downloads. Made by ${esc(h.author)}.</p><div><button class="btn upbtn" data-act="page" data-v="${esc(h.id)}">Read more on Modrinth</button> ${isPack() ? '' : `<button class="btn main" data-act="get" data-v="${esc(h.id)}">Add to an instance</button>`}</div></div>` });
+const details = (h) => show({ kind: 'details', html: () => `${head(h.title)}<div class="stack"><div class="line" style="flex-wrap:nowrap">${pic(h.icon, h.title)}<p class="grow">${esc(h.about)}</p></div><p class="muted">${h.downloads.toLocaleString()} downloads. Made by ${esc(h.author)}.</p><div><button class="btn upbtn" data-act="page" data-v="${esc(h.id)}">Read more on Modrinth</button> ${isPack() || !goal() || goal().projects.includes(h.id) || (h.type === 'mod' && goal().loader === 'vanilla') ? '' : `<button class="btn main" data-act="get" data-v="${esc(h.id)}">Add to ${esc(goal().name)}</button>`}</div></div>` });
 
 /* ---------- What the buttons do ---------- */
 const set = async (k, v) => { await attempt(() => call('set', k, v)); await refresh(); if (box) redraw(); };
@@ -279,7 +273,7 @@ const ACTS = {
   'open-pack': async () => { const m = await attempt(() => call('openPack')); if (m) toast(`${m.name} is ready.`); },
   kind: (b) => { find.type = b.dataset.v; find.category = ''; $('#kinds').innerHTML = chips('kind', Object.entries(KINDS), find.type); search(); }, again: () => search(), next: () => search(true),
   shelf: (b) => { find.category = b.dataset.v; paintGet(); search(); scrollTo({ top: 0, behavior: moving() ? 'smooth' : 'auto' }); }, 'c-add': (b) => box.add(b.dataset.v), more: (b) => details(find.known.get(b.dataset.v)), page: (b) => attempt(() => call('openLink', 'project', b.dataset.v)), link: (b) => attempt(() => call('openLink', b.dataset.v)),
-  get: async (b) => { const h = find.known.get(b.dataset.v); if (!isPack()) return choose({ title: h.title, project: h.id }); const r = await attempt(() => call('addPack', h.id, h.title, h.icon)); if (r) toast(`${r.name} is ready to play.`); },
+  get: async (b) => { const h = find.known.get(b.dataset.v); if (!isPack()) { const m = goal(); return m ? addTo(m.id, { title: h.title, project: h.id }) : undefined; } const r = await attempt(() => call('addPack', h.id, h.title, h.icon)); if (r) toast(`${r.name} is ready to play.`); },
   'n-type': (b) => box.pick('type', b.dataset.v), 'n-mc': (b) => box.pick('mc', b.dataset.v), 'n-loader': (b) => box.pick('loader', b.dataset.v), 'n-go': () => box.go(),
   'm-view': (b) => { box.view = b.dataset.v; box.sure = false; redraw(); }, 'm-add': () => toGet(box.id), 'm-folder': () => attempt(() => call('openFolder', box.id)),
   'm-toggle': (b) => attempt(() => call('toggle', box.id, b.dataset.v, b.getAttribute('aria-checked') === 'true')), 'm-remove': (b) => attempt(() => call('remove', box.id, b.dataset.v)),
@@ -309,7 +303,7 @@ addEventListener('input', (e) => {
 });
 addEventListener('change', (e) => {
   const t = e.target, k = t.dataset.in;
-  if (t.id === 'target') { find.target = t.value || null; t.blur(); search(); } if (t.id === 'cat') { find.category = t.value; t.blur(); search(); } if (t.id === 'sort') { find.sort = t.value; search(); }
+  if (t.id === 'target') { find.target = t.value; t.blur(); search(); } if (t.id === 'cat') { find.category = t.value; t.blur(); search(); } if (t.id === 'sort') { find.sort = t.value; search(); }
   if (t.id === 'from') { make.id = null; $('#inside').innerHTML = ''; const id = t.value; loadMake(id).then(() => { $('#pn').value = make.name; $('#pv').value = make.number; $('#ps').value = make.summary; }); }
   if (k === 'build') box.pick('build', t.value); if (k === 'color') set('accent', t.value);
   if (k === 'rename') attempt(() => call('rename', box.id, t.value)); if (k === 'client') set('clientId', t.value.trim());

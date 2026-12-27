@@ -79,8 +79,7 @@ test('a known mod made for another version is swapped for the one that fits', as
   const [i, m] = await fresh(), r = await drops.add(i, m.id, [old], () => {}); delete vers.old;
   assert.deepEqual(r.problems, []); assert.equal(r.added[0].swapped, true); assert.equal(r.added[0].title, 'Alpha'); assert.deepEqual((await fsp.readdir(path.join(i.path(m.id), 'mods'))).sort(), ['a-1.jar', 'lib.jar']);
 });
-test('the picker says which instances a mod fits, and copying brings the right version', async () => {
-  const [i, m] = await fresh(), old = await i.create({ name: 'old', mc: '1.8.9', loader: 'fabric' }), plain = await i.create({ name: 'p', mc: '26.4.1' }), two = await i.create({ name: 'two', mc: '26.4.1', loader: 'fabric' }); await i.add(m.id, 'A');
-  const f = Object.fromEntries((await require('../src/core/modrinth').fits(await i.list(), 'A')).map((x) => [x.id, x.state])); assert.deepEqual([f[m.id], f[old.id], f[plain.id], f[two.id]], ['have', 'none', 'loader', 'ok']);
+test('copying to another instance brings the right version', async () => {
+  const [i, m] = await fresh(), two = await i.create({ name: 'two', mc: '26.4.1', loader: 'fabric' }); await i.add(m.id, 'A');
   await drops.copy(i, m.id, 'mods/a-1.jar', two.id); assert.equal((await i.files(two.id)).length, 2);
 });

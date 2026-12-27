@@ -53,21 +53,6 @@ async function plan(install, projectId, versionId) {
   return { items: out, notes };
 }
 
-// For each install: can this go in, and which version would it get? Installs that match share one lookup.
-async function fits(installs, project) {
-  const [p] = await projects([project]); if (!p) throw new Error('That project is no longer on Modrinth');
-  const mod = p.project_type === 'mod', asked = new Map();
-  return Promise.all(installs.map(async (m) => {
-    const have = Object.values(m.content || {}).find((c) => c.project === p.id);
-    if (have) return { id: m.id, state: 'have', number: have.number };
-    if (mod && m.loader === 'vanilla') return { id: m.id, state: 'loader' };
-    const key = mod ? `${m.mc}|${m.loader}` : m.mc;
-    if (!asked.has(key)) asked.set(key, versions(p.id, { game: m.mc, loader: m.loader, type: p.project_type }));
-    const v = newest(await asked.get(key));
-    return v ? { id: m.id, state: 'ok', number: v.version_number } : { id: m.id, state: 'none' };
-  }));
-}
-
 async function fetchItem(gameDir, { project: p, version: v }) {
   const f = mainFile(v), folder = FOLDER[p.project_type]; if (!f || !folder) throw new Error(`${p.title} can't be added to an instance`);
   const file = `${folder}/${safeName(f.filename)}`;
@@ -76,4 +61,4 @@ async function fetchItem(gameDir, { project: p, version: v }) {
 }
 async function removeFile(gameDir, file) { for (const f of [file, `${file}.disabled`]) await fsp.rm(inside(gameDir, f), { force: true }); }
 
-module.exports = { categories, fits, search, versions, version, projects, byHash, updates, newest, mainFile, plan, fetchItem, removeFile, FOLDER, loadersFor, safeName };
+module.exports = { categories, search, versions, version, projects, byHash, updates, newest, mainFile, plan, fetchItem, removeFile, FOLDER, loadersFor, safeName };
